@@ -32,7 +32,6 @@ bool GameController::init(GameView* view) {
     if (!view) return false;
     _gameView = view;
     _gameModel = nullptr;
-    // 规范要求：UndoManager 作为成员变量，禁止单例
     _undoManager = new UndoManager();
     return true;
 }
@@ -43,12 +42,32 @@ GameController::~GameController() {
 }
 
 void GameController::startGame(int levelId) {
+    auto fileUtils = cocos2d::FileUtils::getInstance();
+    CCLOG("--- GameController::startGame STARTED ---");//////////////
+
+    std::string fullPath = fileUtils->fullPathForFilename("levels/level_1.json");
+    //CCLOG("Full Path Search Result: %s", fullPath.c_str());
+
+
+
+
     // 1. 生成关卡路径并加载配置 (假设路径规则如下)
-    std::string path = cocos2d::StringUtils::format("res/levels/level_%d.json", levelId);
+    std::string path = cocos2d::StringUtils::format("levels/level_%d.json", levelId);
+    CCLOG("Attempting to load level from: %s", path.c_str());
     LevelConfig config = LevelConfigLoader::loadLevelConfig(path);
 
     // 2. 通过 Service 生成运行时模型
     _gameModel = GameModelFromLevelGenerator::generateGameModel(config);
+
+    //添加查找
+    if(!_gameModel) {
+        CCLOG("CRITICAL: _gameModel is NULL!");
+        return;
+    }
+
+    auto const& allCards = _gameModel->getAllCards();//
+    CCLOG("DEBUG: Card Count in Model = %d", (int)allCards.size());//
+
 
     // 3. 注册视图回调（View 层捕获输入，Controller 处理逻辑）
     _gameView->setCardTouchCallback(CC_CALLBACK_1(GameController::handleCardClick, this));
@@ -56,6 +75,8 @@ void GameController::startGame(int levelId) {
 
     // 4. 初始化所有卡牌视图
     _initializeCardViews();
+    
+    CCLOG("--- GameController::startGame FINISHED ---");//
 }
 
 void GameController::_initializeCardViews() {
@@ -63,68 +84,148 @@ void GameController::_initializeCardViews() {
     for (auto const& [id, cardModel] : allCards) {
         auto cardView = CardView::create(id);
         cardView->updateVisuals(cardModel->getFace(), cardModel->getSuit());
-        cardView->setPosition(cardModel->getCurrentPos());
 
-        // 根据初始区域添加至对应容器
+        auto size = cardView->getContentSize();
+        cocos2d::Vec2 centerPos = cardModel->getCurrentPos() + cocos2d::Vec2(size.width / 2, size.height / 2);
+        cardModel->setCurrentPos(centerPos);
+        cardView->setPosition(centerPos);
+
+        // 设置初始层级
+        if (id == _gameModel->getTopCardId()) {
+            cardModel->setInStack(false);
+            cardView->setLocalZOrder(100); // 初始顶牌在最前
+        }
+        else if (cardModel->isInStack()) {
+            cardView->setLocalZOrder(50);  // 储备牌在后
+        }
+        else {
+            cardView->setLocalZOrder(10);  // 桌面牌在底层
+        }
+
         _gameView->addCardView(cardView, cardModel->isInStack());
     }
 }
 
-bool GameController::handleCardClick(int cardId) {
-    auto card = _gameModel->getCardById(cardId);
-    if (!card || card->isRemoved()) return false;
+bool GameController::handleCardClick(int clickedId) {
+    auto clickedCardModel = _gameModel->getCardById(clickedId);
+    if (!clickedCardModel || clickedCardModel->isRemoved()) return false;
 
-    //获取当前顶牌
     int currentTopId = _gameModel->getTopCardId();
-    auto topCard = _gameModel->getCardById(currentTopId);
+    auto topView = _gameView->getCardViewById(currentTopId);
+    cocos2d::Vec2 targetPos = topView->getPosition();
 
-    // 如果是手牌区 (isInStack)，直接允许点击翻牌替换
-    if (card->isInStack()) {
-        _processCardMove(cardId, kStackTopPosition, false);
-        card->setInStack(false); // 移动后状态变更
+    // 点击当前的牌顶 
+    if (clickedId == currentTopId) {
+        // 1. 寻找所有还在牌堆里 (isInStack) 且不是当前牌顶的牌
+        std::vector<CardModel*> stackCandidates;
+        auto const& allCards = _gameModel->getAllCards();
+
+        for (auto const& [id, model] : allCards) {
+            // 必须在牌堆里，且 ID 不是当前已经在牌顶的那张
+            if (model->isInStack() && id != currentTopId) {
+                if (model->getCurrentPos().distance(targetPos) < 20.0f) {
+                    continue;
+                }
+                stackCandidates.push_back(model);
+            }
+        }
+
+        if (stackCandidates.empty()) {
+            CCLOG("Stack is empty!");
+            return false;
+        }
+
+        // 从右往左取牌 -> 按 X 坐标从大到小排序
+        std::sort(stackCandidates.begin(), stackCandidates.end(),
+            [](CardModel* a, CardModel* b) {
+                return a->getCurrentPos().x > b->getCurrentPos().x;
+            });
+
+        // 取出排序后的第一张（也就是最右边的那张）
+        CardModel* nextCard = stackCandidates[0];
+        int nextId = nextCard->getInstanceId();
+
+        CCLOG("Deal Card: Moving Rightmost Stack Card %d to Top", nextId);
+
+        
+        // 此时 nextCard->isInStack() 为 true。
+        // 调用移动 (内部会记录 wasInStack = true)
+        _processCardMove(nextId, targetPos, false);
+
+        //改变状态
+        nextCard->setInStack(false);
+        _gameModel->setTopCardId(nextId);
+
         return true;
     }
 
-    //判定桌面牌匹配逻辑
-    if (topCard && CardMatchService::canMatch(card->getFace(), topCard->getFace())) {
-        _processCardMove(cardId, kStackTopPosition, false);
-        return true;
+    //点击了桌面上的牌
+    if (!clickedCardModel->isInStack() && clickedId != currentTopId) {
+        auto topCardModel = _gameModel->getCardById(currentTopId);
+
+        // 校验匹配
+        if (topCardModel && CardMatchService::canMatch(clickedCardModel->getFace(), topCardModel->getFace())) {
+            CCLOG("Matched! Moving PlayField Card %d to Top", clickedId);
+
+            _processCardMove(clickedId, targetPos, false);
+            _gameModel->setTopCardId(clickedId);
+            return true;
+        }
+        else {
+            CCLOG("Match Failed");
+            // 这里可以加一个左右摇晃的动画提示匹配失败
+            return false;
+        }
     }
 
     return false;
 }
-
 void GameController::handleUndo() {
     if (!_undoManager->canUndo()) return;
 
-    // 需求3：从管理器弹出最后一条历史记录
+    // 从管理器弹出最后一条历史记录
     UndoRecord record = _undoManager->popRecord();
 
+    //如果这张牌原本是在牌堆里的，回退时必须把状态设回去
+    if (record.isFromStack) {
+        auto card = _gameModel->getCardById(record.cardId);
+        if (card) {
+            card->setInStack(true); // 恢复“在牌堆中”的身份
+            CCLOG("Undo: Restored Card %d to Stack status", record.cardId);
+        }
+    }
     // 执行反向操作：移动回原始位置，且不记入历史
     _processCardMove(record.cardId, record.originPos, true, record.prevTopCardId);
 }
 
 void GameController::_processCardMove(int cardId, const cocos2d::Vec2& targetPos, bool isUndo, int prevTopId) {
-    auto card = _gameModel->getCardById(cardId);
+    auto cardModel = _gameModel->getCardById(cardId);
     auto cardView = _gameView->getCardViewById(cardId);
+    if (!cardView) return;
 
+    //数据更新
     if (!isUndo) {
-        // 【正向操作】先记录撤销信息，再更新数据
-        UndoRecord record(cardId, card->getCurrentPos(), _gameModel->getTopCardId());
+        bool wasInStack = cardModel->isInStack();
+        UndoRecord record(cardId, cardModel->getCurrentPos(), _gameModel->getTopCardId(),wasInStack);
         _undoManager->pushRecord(record);
 
-        card->setCurrentPos(targetPos);
-        _gameModel->setTopCardId(cardId);
+        cardModel->setCurrentPos(targetPos);
     }
     else {
-        // 【回退操作】直接恢复数据
-        card->setCurrentPos(targetPos);
+        cardModel->setCurrentPos(targetPos);
         _gameModel->setTopCardId(prevTopId);
     }
 
-    // 驱动 View 执行平移动画
-    cardView->playMoveAnimation(targetPos, kDefaultAnimDuration, [card, cardId]() {
-        // 动画结束后的可选回调，例如处理层级 ZOrder
-        CCLOG("Card %d moved to position.", cardId);
+    cardView->setLocalZOrder(9999);
+
+    //执行动画
+    cardView->playMoveAnimation(targetPos, kDefaultAnimDuration, [cardView, isUndo]() {
+        if (!isUndo) {
+            static int globalTopZ = 1000;
+            cardView->setLocalZOrder(globalTopZ++);
+        }
+        else {
+            cardView->setLocalZOrder(20);
+        }
         });
 }

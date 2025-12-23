@@ -31,7 +31,7 @@ public:
     UndoRecord popRecord() {
         if (_history.empty()) {
             // 返回一个无效 ID 的记录作为标识
-            return UndoRecord(-1, cocos2d::Vec2::ZERO, -1);
+            return UndoRecord(-1, cocos2d::Vec2::ZERO, -1,false);
         }
         UndoRecord last = _history.back();
         _history.pop_back();

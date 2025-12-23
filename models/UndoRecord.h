@@ -12,9 +12,10 @@ struct UndoRecord {
     int cardId;                 // 本次移动的卡牌ID
     cocos2d::Vec2 originPos;    // 移动前的原始坐标
     int prevTopCardId;          // 操作发生前，手牌堆顶部的牌ID（用于恢复顶部状态）
+    bool isFromStack;
 
-    UndoRecord(int id, const cocos2d::Vec2& pos, int topId)
-        : cardId(id), originPos(pos), prevTopCardId(topId) {
+    UndoRecord(int id, const cocos2d::Vec2& pos, int topId,bool fromStack)
+        : cardId(id), originPos(pos), prevTopCardId(topId),isFromStack(fromStack) {
     }
 };
 

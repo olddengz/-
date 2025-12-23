@@ -23,6 +23,10 @@ public:
 	void setCardTouchCallback(std::function<void(int)> cb) { _onCardClick = cb; }
 	void setUndoClickCallback(std::function<void()> cb) { _onUndoClick = cb; }
 
+	cocos2d::Node* getStackNode() const { return _stackNode; }
+	cocos2d::Node* getPlayFieldNode() const { return _playFieldNode; }
+	const std::map<int, CardView*>& getCardMap() const { return _cardMap; }
+
 private:
 	std::map<int, CardView*> _cardMap;
 	std::function<void(int)> _onCardClick;
@@ -30,6 +34,7 @@ private:
 
 	cocos2d::Node* _playFieldNode;//Ö÷ÅÆÇø
 	cocos2d::Node* _stackNode;//¶ÑÅÆÇø
+
 
 	void setupLayout();
 	bool onTouchBegan(cocos2d::Touch* touch, cocos2d::Event* event);

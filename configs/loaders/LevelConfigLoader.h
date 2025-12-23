@@ -17,36 +17,37 @@ public:
 		std::string content = cocos2d::FileUtils::getInstance()->getStringFromFile(jsonPath);
 		rapidjson::Document doc;
 		doc.Parse(content.c_str());
+
 		//处理错误
 		if (doc.HasParseError()) {
 			CCLOG("JSON 解析错误：错误码=%d，错误位置=%u", doc.GetParseError(), doc.GetErrorOffset());
 			return config;
 		}
 		//解析Playfield部分
-		if (doc.HasMember("Playfield") && doc["Playfield"].IsArray()) {
-			for (const auto& item : doc["Playfield"].GetArray()) {
+		if (doc.HasMember("playField") && doc["playField"].IsArray()) {
+			for (const auto& item : doc["playField"].GetArray()) {
 				CardNodeConfig node;
 				// 校验 CardFace 字段存在且为整数
-				if (item.HasMember("CardFace") && item["CardFace"].IsInt()) {
-					node.cardFace = item["CardFace"].GetInt();
+				if (item.HasMember("face") && item["face"].IsInt()) {
+					node.cardFace = item["face"].GetInt();
 				}
 				else {
 					CCLOG("Playfield 卡牌缺少 CardFace 字段或类型错误");
 					continue; // 跳过无效卡牌
 				}
 				// 校验 CardSuit 字段
-				if (item.HasMember("CardSuit") && item["CardSuit"].IsInt()) {
-					node.cardSuit = item["CardSuit"].GetInt();
+				if (item.HasMember("suit") && item["suit"].IsInt()) {
+					node.cardSuit = item["suit"].GetInt();
 				}
 				else {
 					CCLOG("Playfield 卡牌缺少 CardSuit 字段或类型错误");
 					continue;
 				}
 				// 校验 Position 字段（包含 x/y）
-				if (item.HasMember("Position") && item["Position"].IsObject() &&
-					item["Position"].HasMember("x") && item["Position"]["x"].IsDouble() &&
-					item["Position"].HasMember("y") && item["Position"]["y"].IsDouble()) {
-					node.position = cocos2d::Vec2(item["Position"]["x"].GetDouble(), item["Position"]["y"].GetDouble());
+				if (item.HasMember("posX") && item.HasMember("posY")) {
+					float px = item["posX"].IsDouble() ? item["posX"].GetDouble() : item["posX"].GetInt();
+					float py = item["posY"].IsDouble() ? item["posY"].GetDouble() : item["posY"].GetInt();
+					node.position = cocos2d::Vec2(px, py);
 				}
 				else {
 					CCLOG("Playfield 卡牌 Position 字段错误");
@@ -56,16 +57,24 @@ public:
 			}
 		}
 
-		//解析Stack部分
-		if (doc.HasMember("Stack") && doc["Stack"].IsArray()) {
-			for (const auto& item : doc["Stack"].GetArray()) {
+		if (doc.HasMember("stack") && doc["stack"].IsArray()) {
+			for (const auto& item : doc["stack"].GetArray()) {
 				CardNodeConfig node;
-				node.cardFace = item["CardFace"].GetInt();
-				node.cardSuit = item["CardSuit"].GetInt();
-				node.position = cocos2d::Vec2(item["Position"]["x"].GetDouble(), item["Position"]["y"].GetDouble());
+				if (item.HasMember("face")) node.cardFace = item["face"].GetInt();
+				if (item.HasMember("suit")) node.cardSuit = item["suit"].GetInt();
+				if (item.HasMember("posX") && item.HasMember("posY")) {
+					float px = item["posX"].IsDouble() ? item["posX"].GetDouble() : item["posX"].GetInt();
+					float py = item["posY"].IsDouble() ? item["posY"].GetDouble() : item["posY"].GetInt();
+					node.position = cocos2d::Vec2(px, py);
+				}
 				config.stackCards.push_back(node);
 			}
 		}
+		if (doc.HasMember("initialTopCardId") && doc["initialTopCardId"].IsInt()) {
+			// config.topCardId = doc["initialTopCardId"].GetInt();
+		}
+
+		CCLOG("解析完成，Playfield: %d 张, Stack: %d 张", (int)config.playfieldCards.size(), (int)config.stackCards.size());
 		return config;
 	}
 };

@@ -1,0 +1,70 @@
+{
+  "playField": [
+    {
+      "id": 101,
+      "face": 8,
+      "suit": 1,
+      "posX": 200,
+      "posY": 500
+    },
+    {
+      "id": 102,
+      "face": 2,
+      "suit": 1,
+      "posX": 400,
+      "posY": 500
+    },
+    {
+      "id": 103,
+      "face": 6,
+      "suit": 1,
+      "posX": 600,
+      "posY": 500
+    },
+    {
+      "id": 104,
+      "face": 1,
+      "suit": 1,
+      "posX": 400,
+      "posY": 800
+    },
+    {
+      "id": 105,
+      "face": 5,
+      "suit": 1,
+      "posX": 200,
+      "posY": 800
+    },
+    {
+      "id": 106,
+      "face": 3,
+      "suit": 1,
+      "posX": 600,
+      "posY": 800
+    }
+  ],
+  "stack": [
+    {
+      "id": 202,
+      "face": 2,
+      "suit": 1,
+      "posX": 240,
+      "posY": 150
+    },
+    {
+      "id": 203,
+      "face": 7,
+      "suit": 2,
+      "posX": 340,
+      "posY": 150
+    },
+    {
+      "id": 204,
+      "face": 4,
+      "suit": 3,
+      "posX": 540,
+      "posY": 150
+    }
+  ],
+  "initialTopCardId": 204
+}
