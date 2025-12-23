@@ -48,7 +48,7 @@ Platform: Windows / iOS / Android（目前只实现了Windows）
 
 ## 如何运行
 
-克隆项目：git clone https://github.com/olddengz/-.git
+克隆项目：git clone https://github.com/olddengz/easy_card_game.git
 
 使用 Cocos 命令行工具编译：cocos run -p win32 -m debug
 
