@@ -1,10 +1,6 @@
-### 纸牌小游戏
-
-## 用C++编写的基于cocos的纸牌小游戏
-
+# 纸牌小游戏
 写于2025/12/21~2025/12/23
-
-# 一个基于 Cocos2d-x 4.0 (C++) 开发的经典卡牌匹配消除游戏。项目采用标准 MVC (Model-View-Controller) 架构开发，实现了复杂的卡牌交互逻辑、跨容器坐标转换以及无限次撤销（Undo）系统。
+## 一个基于 Cocos2d-x 4.0 (C++) 开发的经典卡牌匹配消除游戏。项目采用标准 MVC (Model-View-Controller) 架构开发，实现了复杂的卡牌交互逻辑、跨容器坐标转换以及无限次撤销（Undo）系统。
 
 ## 核心玩法
 
@@ -16,7 +12,7 @@
 
 ## 技术亮点
 
-# 1. 架构设计 (MVC)
+### 1. 架构设计 (MVC)
 
 Model (GameModel): 维护卡牌的逻辑状态（isInStack, face, suit, currentPos）。
 
@@ -24,7 +20,7 @@ View (GameView, CardView): 负责视觉渲染。通过统一的 _playFieldNode �
 
 Controller (GameController): 业务逻辑中枢。处理点击事件分发、匹配校验及驱动动画。
 
-# 2. 跨容器坐标与层级控制
+### 2. 跨容器坐标与层级控制
 
 为了实现“任何来源的新牌都能覆盖旧牌”的效果，项目克服了 Cocos2d-x 父节点渲染隔离的限制：
 
@@ -32,7 +28,7 @@ Controller (GameController): 业务逻辑中枢。处理点击事件分发、匹
 
 动态 Z-Order：采用全局递增的 static int globalTopZ 机制，确保每一张新飞向牌顶的卡牌其 LocalZOrder 始终高于前一张，实现物理意义上的完美堆叠。
 
-# 3. 高级撤销系统 (Undo System)
+### 3. 高级撤销系统 (Undo System)
 
 通过自定义 UndoManager 和 UndoRecord 结构体，实现了非单例模式下的撤销逻辑：
 
@@ -42,11 +38,11 @@ Controller (GameController): 业务逻辑中枢。处理点击事件分发、匹
 
 ## 环境要求
 
-Engine: Cocos2d-x v4.0+
+Engine: Cocos2d-x v3.17.2
 
 Language: C++ 17
 
-IDE: Visual Studio 2022 / Xcode
+IDE: Visual Studio 2022 / Xcode(也可以其他，这里用的VS)
 
 Platform: Windows / iOS / Android（目前只实现了Windows）
 
@@ -55,6 +51,8 @@ Platform: Windows / iOS / Android（目前只实现了Windows）
 克隆项目：git clone https://github.com/olddengz/-.git
 
 使用 Cocos 命令行工具编译：cocos run -p win32 -m debug
+
+需要将Resource文件夹放到proj.win32\Debug.win32文件夹里
 
 确保 Resources/levels 文件夹下存在正确的 level_n.json 关卡配置（目前有测试用level_1.json）
 
